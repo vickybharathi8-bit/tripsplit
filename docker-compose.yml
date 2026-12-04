@@ -1,0 +1,132 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tripsplit-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tripsplit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_local_password}
+      POSTGRES_DB: ${POSTGRES_DB:-tripsplit}
+    ports: ["5433:5432"]
+    volumes:
+      - tripsplit_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tripsplit} -d ${POSTGRES_DB:-tripsplit}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: tripsplit-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-tripsplit}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-change_this_rabbit_password}
+    ports: ["15672:15672"]
+    volumes: [rabbitmq_data:/var/lib/rabbitmq]
+
+  db-migrate:
+    image: postgres:16-alpine
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-change_this_local_password}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["psql -h postgres -U ${POSTGRES_USER:-tripsplit} -d ${POSTGRES_DB:-tripsplit} -v ON_ERROR_STOP=1 -f /migrations/002-full-features.sql"]
+    volumes:
+      - ./infrastructure/postgres/migrations:/migrations:ro
+    restart: "no"
+
+  identity-service:
+    build: {context: ., dockerfile: services/identity-service/Dockerfile}
+    environment: &service_env
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tripsplit}:${POSTGRES_PASSWORD:-change_this_local_password}@postgres:5432/${POSTGRES_DB:-tripsplit}
+      JWT_SECRET: ${JWT_SECRET:-replace_with_a_long_random_local_secret_at_least_32_chars}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-tripsplit}:${RABBITMQ_PASSWORD:-change_this_rabbit_password}@rabbitmq:5672
+    depends_on:
+      postgres: {condition: service_healthy}
+      db-migrate: {condition: service_completed_successfully}
+    expose: ["5101"]
+
+  trip-service:
+    build: {context: ., dockerfile: services/trip-service/Dockerfile}
+    environment: *service_env
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_started}
+      db-migrate: {condition: service_completed_successfully}
+    expose: ["5102"]
+
+  planning-service:
+    build: {context: ., dockerfile: services/planning-service/Dockerfile}
+    environment: *service_env
+    depends_on:
+      postgres: {condition: service_healthy}
+      db-migrate: {condition: service_completed_successfully}
+    expose: ["5103"]
+
+  finance-service:
+    build: {context: ., dockerfile: services/finance-service/Dockerfile}
+    environment: *service_env
+    depends_on:
+      postgres: {condition: service_healthy}
+      db-migrate: {condition: service_completed_successfully}
+    expose: ["5104"]
+
+  contribution-service:
+    build: {context: ., dockerfile: services/contribution-service/Dockerfile}
+    environment:
+      <<: *service_env
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-5}
+    volumes: [tripsplit_uploads:/data/uploads]
+    depends_on:
+      postgres: {condition: service_healthy}
+      db-migrate: {condition: service_completed_successfully}
+    expose: ["5105"]
+
+  notification-service:
+    build: {context: ., dockerfile: services/notification-service/Dockerfile}
+    environment: *service_env
+    depends_on:
+      postgres: {condition: service_healthy}
+      db-migrate: {condition: service_completed_successfully}
+    expose: ["5106"]
+
+  poll-service:
+    build: {context: ., dockerfile: services/poll-service/Dockerfile}
+    environment: *service_env
+    depends_on:
+      postgres: {condition: service_healthy}
+      db-migrate: {condition: service_completed_successfully}
+    expose: ["5107"]
+
+  gateway:
+    build: {context: ., dockerfile: gateway/Dockerfile}
+    container_name: tripsplit-gateway
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-replace_with_a_long_random_local_secret_at_least_32_chars}
+      FRONTEND_ORIGIN: http://localhost:8100
+      PORT: 5100
+    ports: ["5100:5100"]
+    depends_on:
+      - identity-service
+      - trip-service
+      - planning-service
+      - finance-service
+      - contribution-service
+      - notification-service
+      - poll-service
+
+  frontend:
+    build: ./frontend
+    container_name: tripsplit-frontend
+    ports: ["8100:80"]
+    depends_on: [gateway]
+
+volumes:
+  tripsplit_data:
+  rabbitmq_data:
+  tripsplit_uploads:

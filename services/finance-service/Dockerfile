@@ -1,0 +1,9 @@
+FROM node:22-alpine
+WORKDIR /app
+COPY services/finance-service/package*.json ./
+RUN npm install --omit=dev
+COPY services/finance-service/src ./src
+COPY shared /shared
+ENV NODE_PATH=/shared:/app/node_modules
+EXPOSE 5104
+CMD ["npm","start"]

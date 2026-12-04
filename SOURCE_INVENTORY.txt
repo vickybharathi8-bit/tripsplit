@@ -1,0 +1,31 @@
+TripSplit full local source inventory
+
+frontend/
+  React/Vite application, adventure theme stylesheet, static scenery image, Nginx config and Dockerfile
+
+gateway/
+  Express API gateway, JWT verification, reverse proxy, Dockerfile
+
+services/
+  identity-service       account registration/login and invitation email linking
+  trip-service           trips, share links, participant roster and membership
+  planning-service       itinerary, notes, pin/edit/delete and memories
+  finance-service        budget, expenses CRUD, decimal SQL totals and cross-trip history
+  contribution-service   QR upload, contribution submission and manual verification
+  notification-service   notifications and persistent trip chat
+  poll-service           member-only polls, account-bound votes and voter display
+
+shared/
+  PostgreSQL pool, shared middleware, event publishing helpers
+
+infrastructure/postgres/
+  init.sql                       fresh database schema
+  migrations/002-full-features.sql additive migration for existing named volumes
+
+docker-compose.yml
+  PostgreSQL, RabbitMQ, migration job, seven services, gateway and frontend
+
+README.md
+  Windows setup, ports, persistence warnings, free-service notes and validation status
+
+Security: .env is intentionally not included. Copy .env.example to .env for a new local setup or preserve your existing local .env.
