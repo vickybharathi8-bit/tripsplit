@@ -80,3 +80,171 @@
 .layout>.main{position:relative;flex:1 1 auto!important;width:auto!important;min-width:0;max-width:none;min-height:100vh;margin:0!important;padding:34px clamp(22px,3.5vw,58px) 58px!important;overflow:hidden;background:#091713}.page-header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 26px;padding:0 0 4px}.page-header h1{font:800 clamp(26px,2.7vw,38px) Manrope;letter-spacing:-1.4px;margin:7px 0 0;color:#f4f6ee;text-shadow:0 4px 22px #0008}.current-trip-chip{display:flex;align-items:center;gap:8px;max-width:42%;padding:10px 15px;border:1px solid var(--line);border-radius:30px;background:rgba(11,29,24,.75);color:#e7eee4;font-size:12px;font-weight:700}.topbar,.toolbar-nav,.profile-chip{display:none!important}
 @media(max-width:900px){.layout>.sidebar{flex-basis:235px!important;width:235px!important;padding:20px 13px 14px!important}.sidebar-nav .nav{font-size:12px;padding:11px 10px}.layout>.main{padding:25px 20px 45px!important}}
 @media(max-width:640px){.layout{display:block!important}.layout>.sidebar{position:relative!important;width:100%!important;height:auto!important;min-height:0;max-height:none;overflow:visible;padding:12px 14px!important;border-right:0;border-bottom:1px solid var(--line)}.sidebar .brand{padding:0 5px 12px!important}.sidebar .side-caption{display:none}.sidebar-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.sidebar-nav .nav{min-height:42px;font-size:11px;padding:9px 10px}.sidebar .user{margin-top:12px!important;padding:10px 3px 0!important;display:flex;align-items:center;justify-content:space-between;gap:10px}.sidebar-user{padding:0;min-width:0;flex:1}.sidebar .signout{width:auto;flex:0 0 auto}.layout>.main{padding:22px 14px 40px!important}.page-header{align-items:flex-start;flex-direction:column;gap:10px}.current-trip-chip{max-width:100%}}
+
+/* TripSplit – Black Night Theme */
+:root {
+  color-scheme: dark;
+  --ink: #f5f5f5;
+  --muted: #a3a3a3;
+  --panel: rgba(15, 15, 15, 0.94);
+  --line: rgba(255, 255, 255, 0.12);
+  --green: #d4d4d4;
+}
+
+html,
+body,
+#root,
+.layout,
+.layout > .main {
+  background-color: #050505 !important;
+  color: #f5f5f5;
+}
+
+/* Keep the misty forest, but make it a dark night scene */
+.main:before {
+  background-image:
+    linear-gradient(
+      115deg,
+      rgba(0, 0, 0, 0.94),
+      rgba(0, 0, 0, 0.78) 48%,
+      rgba(0, 0, 0, 0.93)
+    ),
+    url('/tripsplit-misty-hills.webp') !important;
+  background-position: center;
+  background-size: cover;
+  filter: grayscale(75%) !important;
+}
+
+.main:after,
+.scene-wash {
+  background: rgba(0, 0, 0, 0.12) !important;
+}
+
+/* Sidebar */
+.layout > .sidebar {
+  background: #080808 !important;
+  border-right: 1px solid #292929 !important;
+}
+
+.sidebar-nav .nav {
+  color: #bdbdbd !important;
+  background: transparent !important;
+}
+
+.sidebar-nav .nav.active,
+.sidebar-nav .nav:hover {
+  background: #242424 !important;
+  border-color: #444 !important;
+  color: #fff !important;
+  box-shadow: inset 3px 0 #d6b875 !important;
+}
+
+/* Header */
+.page-header h1,
+.main h1,
+.main h2,
+.main h3 {
+  color: #f5f5f5;
+}
+
+.current-trip-chip,
+.profile-chip {
+  background: #151515 !important;
+  border-color: #333 !important;
+  color: #eee !important;
+}
+
+/* Cards and dashboard panels */
+.card,
+.stat,
+.tripcard,
+.participant-add,
+.participant-roster,
+.mytrips-list > section,
+.completed-list,
+.finance-entry-column .card,
+.finance-list-column .card,
+.finance-extra-column .card {
+  background: linear-gradient(145deg, #171717, #0b0b0b) !important;
+  border: 1px solid #303030 !important;
+  color: #eee !important;
+  box-shadow: 0 12px 35px #0008 !important;
+}
+
+/* Forms */
+.grid input,
+.grid textarea,
+.grid select,
+.auth input,
+.chat-compose input {
+  background: #090909 !important;
+  color: #fff !important;
+  border-color: #383838 !important;
+}
+
+.grid select option {
+  background: #111 !important;
+  color: #fff !important;
+}
+
+/* Buttons */
+.secondary {
+  background: #242424 !important;
+  color: #f5f5f5 !important;
+  border-color: #444 !important;
+}
+
+.primary,
+.light {
+  background: linear-gradient(120deg, #e0c17e, #b99a58) !important;
+  color: #111 !important;
+}
+
+/* Polls, chat and notices */
+.poll-choice,
+.chat-messages {
+  background: #101010 !important;
+  color: #eee !important;
+  border-color: #333 !important;
+}
+
+.chat-message {
+  background: #292929 !important;
+  border-color: #444 !important;
+}
+
+.chat-message.mine {
+  background: #51452e !important;
+}
+
+.notice {
+  background: #202020 !important;
+  color: #eee !important;
+  border-color: #444 !important;
+}
+
+/* Remove green-tinted section variations */
+.scene-my-trips:before,
+.scene-trip-planning:before,
+.scene-participants:before,
+.scene-finance-expenses:before,
+.scene-polls:before,
+.scene-trip-notes:before,
+.scene-trip-memories:before,
+.scene-notifications:before {
+  filter: grayscale(75%) !important;
+}
+
+/* Authentication and public share pages */
+.auth,
+.public {
+  background:
+    linear-gradient(rgba(0,0,0,.91), rgba(0,0,0,.88)),
+    url('/tripsplit-misty-hills.webp') center/cover fixed !important;
+}
+
+.auth .card,
+.public .card {
+  background: #101010f2 !important;
+  border-color: #333 !important;
+}
