@@ -1,0 +1,174 @@
+name: tripsplit
+
+# EC2 deployment: uses the Docker images already imported on the server.
+# The React frontend is intentionally excluded; it will be hosted on S3/CloudFront.
+
+x-service-env: &service_env
+  DATABASE_URL: "postgresql://${POSTGRES_USER:?Set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env}"
+  JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+  JWT_EXPIRES_IN: "${JWT_EXPIRES_IN:-8h}"
+  RABBITMQ_URL: "amqp://${RABBITMQ_USER:?Set RABBITMQ_USER in .env}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}@rabbitmq:5672"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tripsplit-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?Set POSTGRES_USER in .env}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      POSTGRES_DB: "${POSTGRES_DB:?Set POSTGRES_DB in .env}"
+    volumes:
+      - tripsplit_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    # No public or host port mapping. Other Compose services use postgres:5432.
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: tripsplit-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:?Set RABBITMQ_USER in .env}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    ports:
+      # Management UI is reachable on the EC2 host only (use an SSH tunnel).
+      - "127.0.0.1:15672:15672"
+    # AMQP port 5672 remains private to the Compose network.
+
+  db-migrate:
+    image: postgres:16-alpine
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      POSTGRES_USER: "${POSTGRES_USER:?Set POSTGRES_USER in .env}"
+      POSTGRES_DB: "${POSTGRES_DB:?Set POSTGRES_DB in .env}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'psql -h postgres -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -v ON_ERROR_STOP=1 -f /migrations/002-full-features.sql'
+    volumes:
+      - ./infrastructure/postgres/migrations:/migrations:ro
+
+  identity-service:
+    image: tripsplit-identity-service:latest
+    restart: unless-stopped
+    environment: *service_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    expose:
+      - "5101"
+
+  trip-service:
+    image: tripsplit-trip-service:latest
+    restart: unless-stopped
+    environment: *service_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      db-migrate:
+        condition: service_completed_successfully
+    expose:
+      - "5102"
+
+  planning-service:
+    image: tripsplit-planning-service:latest
+    restart: unless-stopped
+    environment: *service_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    expose:
+      - "5103"
+
+  finance-service:
+    image: tripsplit-finance-service:latest
+    restart: unless-stopped
+    environment: *service_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    expose:
+      - "5104"
+
+  contribution-service:
+    image: tripsplit-contribution-service:latest
+    restart: unless-stopped
+    environment:
+      <<: *service_env
+      UPLOAD_MAX_MB: "${UPLOAD_MAX_MB:-5}"
+    volumes:
+      - tripsplit_uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    expose:
+      - "5105"
+
+  notification-service:
+    image: tripsplit-notification-service:latest
+    restart: unless-stopped
+    environment: *service_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    expose:
+      - "5106"
+
+  poll-service:
+    image: tripsplit-poll-service:latest
+    restart: unless-stopped
+    environment: *service_env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    expose:
+      - "5107"
+
+  gateway:
+    image: tripsplit-gateway:latest
+    container_name: tripsplit-gateway
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+      FRONTEND_ORIGIN: "${FRONTEND_ORIGIN:?Set FRONTEND_ORIGIN in .env}"
+      PORT: "5100"
+    ports:
+      # Existing host Nginx can proxy to this; it is not exposed publicly.
+      - "127.0.0.1:5100:5100"
+    depends_on:
+      - identity-service
+      - trip-service
+      - planning-service
+      - finance-service
+      - contribution-service
+      - notification-service
+      - poll-service
+
+volumes:
+  tripsplit_data:
+  rabbitmq_data:
+  tripsplit_uploads:
