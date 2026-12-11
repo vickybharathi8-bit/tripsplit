@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {Plane,LayoutDashboard,CalendarDays,MapPin,Wallet,Users,Vote,NotebookPen,Images,Bell,Plus,LogOut,CheckCircle2,Clock,Archive,Send,RefreshCw} from 'lucide-react';
 
-const API = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+const API = (import.meta.env.VITE_API_URL || '/tripsplit-api/api').replace(/\/$/, '');
 async function api(path,opts={}) {
  const {token,...rest}=opts;
  const isForm=rest.body instanceof FormData;const response=await fetch(API+path,{...rest,headers:{...(isForm?{}:{'Content-Type':'application/json'}),...(token?{Authorization:`Bearer ${token}`}:{ }),...(rest.headers||{})}});
